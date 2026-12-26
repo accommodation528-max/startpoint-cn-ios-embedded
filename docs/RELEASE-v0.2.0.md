@@ -6,6 +6,8 @@
 - 悬浮球 + 悬浮窗：启动 / 停止 / 重启 / 后台管理 / **资源导入** / 日志 / 后端切换
 - 账号绑定已移除：无绑定闸门、无验证码公告、后台「账号绑定」页与 7 条接口一并删除（接口 410）
 - 资源导入支持 **1.4.54 / 1.4.55 / 1.4.56 / 1.4.57**（646 条归档计划，带离线对账）
+- 导入面板已同步上游 `wf-cdn-importer-iOS` 的 iOS 26 选择器适配：系统弹窗/分享面板期间悬浮层让路，picker 0.8 s 呈现核验与老回调兜底，新增「从文档目录导入」按钮，IPA 自动写入 `UIFileSharingEnabled` / `LSSupportsOpeningDocumentsInPlace`
+- 许可：自有代码采用 **MITNC-1.0**（MIT + NO CLAUDE，官方文本取自 the-shop/mitnc），原 GPL-3.0 保留为 `LICENSE-GPL-3.0`
 
 ## 附件说明
 
