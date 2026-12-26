@@ -65,7 +65,7 @@ Depends: mobilesubstrate | ellekit
 Maintainer: junyuwang722
 Author: junyuwang722
 Section: Tweaks
-License: MIT-NC-1.0
+License: MITNC-1.0
 Homepage: https://github.com/accommodation528-max/startpoint-cn-ios-embedded
 Description: World Flipper CN standalone server (dylib + full Node runtime).
 EOF

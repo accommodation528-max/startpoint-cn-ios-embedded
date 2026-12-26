@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "kind": "spcn-ios-runtime",
-  "builtAt": "2026-10-19T15:02:47.488Z",
+  "builtAt": "2026-12-26T10:51:32.734Z",
   "target": {
     "platform": "ios",
     "arch": "arm64",

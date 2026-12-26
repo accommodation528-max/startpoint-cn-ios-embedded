@@ -169,7 +169,7 @@ node tools/extract-framework.mjs --ipa="<含 NodeMobile.framework 的 IPA>" \
 2. 出问题的第一现场（按顺序看）：`<游戏容器>/Documents/SpCnEmbedded.log` → `/var/mobile/Library/SpCn/data/spcn-server.log` → 面板「后台」里的 `/healthz`。
 3. **上机验非越狱线**（TrollStore 直装一体 IPA）：确认面板显示「运行中 · 内嵌」，即 `dlopen` + `node_start` 真的起来了（唯一没被静态手段证明的一环）。
 4. **资源导入**：把 1.4.54 的归档放到数据卷 `cdn-in/`（或面板「选目录」）→ 面板「资源」→ 扫描 → 导入；导入完客户端就不再需要外部资源。
-5. 仓库 push 到 `NSDelta/startpoint-cn-ios-embedded`（公开 MIT-NC-1.0）——**需要先在 GitHub 上把空仓库建出来**（本机没装 `gh`）。
+5. 仓库 push 到 `accommodation528-max/startpoint-cn-ios-embedded`（公开 MITNC-1.0）——**需要先在 GitHub 上把空仓库建出来**（本机没装 `gh`）。
 
 ## 8. 已知风险（未验前不要当结论）
 - **exec 关**：非越狱机上 `posix_spawn` 包内签名的 node 是否被 AMFI 放行，未验证（⇒ 非越狱线默认走 framework 后端绕开它）。

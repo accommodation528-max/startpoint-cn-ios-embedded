@@ -10,7 +10,7 @@
 
 - 目标客户端：官方 iOS 1.8.4 解密 dump（`Payload/worldflipper.app/worldflipper`，108,757,200 B，`cryptid=0`）
 - 设备实测：iPhone 7 Plus / iOS 15.8.3 / 无根越狱（Dopamine + ellekit）+ AppSync，或 **TrollStore 直装 IPA**
-- 许可：[MIT-NC-1.0](LICENSE)（本项目自有代码，非商业使用）；其中衍生自上游 GPL-3.0 项目的文件（如 `tools/pack-ipa.mjs`、内置的 startpoint-cn 服务端 bundle）仍遵循 GPL-3.0，见 [LICENSE-GPL-3.0](LICENSE-GPL-3.0)
+- 许可：[MITNC-1.0](LICENSE)（MIT + NO CLAUDE，SPDX `LicenseRef-MITNC-1.0`；官方文本取自 <https://github.com/the-shop/mitnc/blob/main/versions/MITNC-1.0/LICENSE>，版权行按官方用法填本项目名）；其中衍生自上游 GPL-3.0 项目的文件（如 `tools/pack-ipa.mjs`、内置的 startpoint-cn 服务端 bundle）仍遵循 GPL-3.0，见 [LICENSE-GPL-3.0](LICENSE-GPL-3.0)
 
 ## 现在能做什么
 

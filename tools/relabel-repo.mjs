@@ -19,8 +19,8 @@ const reps = [
   [`github.com/${OLD}/wf-cdn-importer-iOS`, `github.com/${NEW}/wf-cdn-importer-iOS`],
   [`git@github.com:${OLD}/startpoint-cn-ios-embedded`, `git@github.com:${NEW}/startpoint-cn-ios-embedded`],
   [`git@github.com:${OLD}/`, `git@github.com:${NEW}/`],
-  [`公开 GPL-3.0`, `公开 MIT-NC-1.0`],
-  [`License: GPL-3.0`, `License: MIT-NC-1.0`],
+  [`公开 GPL-3.0`, `公开 MITNC-1.0`],
+  [`License: GPL-3.0`, `License: MITNC-1.0`],
 ]
 let changed = 0
 for (const f of files) {
