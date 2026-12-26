@@ -200,7 +200,7 @@
 3. 运行时组装完成：`runtime/SpCnRuntime/` = node 70.78 MB + server-bundle 67.4 MB + node_modules 28.7 MB + **NodeMobile.framework 52.84 MB** + `ios-entry.js`，共 4,368 文件 / 219.8 MB，清单 `spcn-runtime.json`（含 sha256/ABI/角色）。
 4. tweak 源码全部落地（`ios/src/`：Config / Log / Supervisor / **NodeFramework** / Overlay / PanelViewController + `Tweak.xm`），**两种后端**（`process` = posix_spawn 独立进程；`framework` = dlopen + node_start 进程内；`auto` 按越狱状态与 framework 存在性自动选）。
 5. 单机一体 IPA 总装打通（`tools/build-ipa.mjs`：补丁 → 注入 dylib → 塞运行时/framework）：`dist/spcn-ios-standalone.ipa` 188,192,209 B / 7,939 条目 / sha256 `6b8855b9d478066d…`，三段自校验全过。
-6. 仓库独立成 `NSDelta/startpoint-cn-ios-embedded`（公开 GPL-3.0），本地已有 2 个提交（**尚未 push**）。
+6. 仓库独立成 `NSDelta/startpoint-cn-ios-embedded`（公开 MIT-NC-1.0），本地已有 2 个提交（**尚未 push**）。
 
 **未做（下一轮）**：
 1. **上机验证**（唯一挡在交付前的事）：越狱线装 deb + 铺运行时；非越狱线 TrollStore 直装一体 IPA。看面板状态与 `Documents/SpCnEmbedded.log`。

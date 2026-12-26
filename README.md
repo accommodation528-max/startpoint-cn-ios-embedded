@@ -10,7 +10,7 @@
 
 - 目标客户端：官方 iOS 1.8.4 解密 dump（`Payload/worldflipper.app/worldflipper`，108,757,200 B，`cryptid=0`）
 - 设备实测：iPhone 7 Plus / iOS 15.8.3 / 无根越狱（Dopamine + ellekit）+ AppSync，或 **TrollStore 直装 IPA**
-- 许可：[GPL-3.0](LICENSE)（服务端与客户端补丁工具来自上游 GPL-3.0 项目，见文末「上游与出处」）
+- 许可：[MIT-NC-1.0](LICENSE)（本项目自有代码，非商业使用）；其中衍生自上游 GPL-3.0 项目的文件（如 `tools/pack-ipa.mjs`、内置的 startpoint-cn 服务端 bundle）仍遵循 GPL-3.0，见 [LICENSE-GPL-3.0](LICENSE-GPL-3.0)
 
 ## 现在能做什么
 
@@ -100,7 +100,7 @@ PLAN.md         设计决策记录（Q1–Q6）
 ## 上游与出处
 
 - 服务端、客户端补丁工具：<https://github.com/DontBeAlarmed/startpoint-cn>（GPL-3.0）
-- CDN 导入引擎移植自：<https://github.com/NSDelta/wf-cdn-importer-iOS>
+- CDN 导入引擎移植自：<https://github.com/accommodation528-max/wf-cdn-importer-iOS>
 - NodeMobile.framework：nodejs-mobile（Node 18.20.4 版本），见 `runtime/node-framework-ios-arm64/PROVENANCE.json`
 - 运行时独立 node 二进制：imcynic/nodejs-ios(`nodejs_18.20.4-1_iphoneos-arm64.deb`)
 

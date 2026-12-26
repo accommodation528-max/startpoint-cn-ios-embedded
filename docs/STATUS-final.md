@@ -82,4 +82,4 @@ AIR 运行时在 `didFinishLaunching` 后约 150 ms 做打包自检：
   （需要把 10 GB 归档放到设备上）③ 或改 `ASSET_MODE=local` 让服务端供 CDN（需要 CDN 归档）。
 - 进程内 node 是 jitless，服务端比桌面慢；V8 不可二次启动 ⇒ 面板的「停止/重启」在 framework 后端下会提示
   「与游戏同进程，退出游戏才能重启」。
-- 仓库仍未 push（`NSDelta/startpoint-cn-ios-embedded`，公开 GPL-3.0）。
+- 仓库仍未 push（`NSDelta/startpoint-cn-ios-embedded`，公开 MIT-NC-1.0）。

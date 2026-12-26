@@ -2,12 +2,12 @@
 // publish-release.mjs —— 用 GitHub REST API 建 release 并上传附件（不依赖 gh CLI）。
 //
 // token 从环境变量 GH_TOKEN 读（不要写进命令行/文件；PowerShell 里从凭据存储取：
-//   $o = "protocol=https`nhost=github.com`nusername=NSDelta`n`n" | git credential fill
+//   $o = "protocol=https`nhost=github.com`nusername=accommodation528-max`n`n" | git credential fill
 //   $env:GH_TOKEN = ($o | Where-Object {$_ -like 'password=*'}).Substring(9)
 // ）
 //
 // 用法：
-//   node tools/publish-release.mjs --repo=NSDelta/startpoint-cn-ios-embedded --tag=v0.2.0 \
+//   node tools/publish-release.mjs --repo=accommodation528-max/startpoint-cn-ios-embedded --tag=v0.2.0 \
 //        --name="..." --notes-file=docs/RELEASE-v0.2.0.md --assets=dist/a.deb,dist/b.dylib
 //   加 --dry-run 只打印将要做什么。
 import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs'
@@ -17,7 +17,7 @@ import path from 'node:path'
 const args = Object.fromEntries(process.argv.slice(2).map(a => {
   const m = a.match(/^--([^=]+)(?:=(.*))?$/); return m ? [m[1], m[2] === undefined ? true : m[2]] : [a.replace(/^--/, ''), true]
 }))
-const REPO = String(args.repo || 'NSDelta/startpoint-cn-ios-embedded')
+const REPO = String(args.repo || 'accommodation528-max/startpoint-cn-ios-embedded')
 const TAG = String(args.tag || 'v0.2.0')
 const NAME = String(args.name || TAG)
 const NOTES = args['notes-file'] ? readFileSync(String(args['notes-file']), 'utf8') : String(args.notes || '')
