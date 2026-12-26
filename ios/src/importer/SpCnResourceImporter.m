@@ -37,7 +37,7 @@ NSString *SpCnImportStateName(SpCnImportState state) {
 }
 
 @interface SpCnResourceImporter ()
-- (void)performScanWithSource:(NSString *)dir;
+- (void)performScanWithURLs:(NSArray<NSURL *> *)urls;
 - (void)performImportWithInputURLs:(NSArray<NSURL *> *)urls verifyContent:(BOOL)verifyContent;
 - (void)handleProgress:(CdnImportProgress *)progress;
 - (void)appendLog:(NSString *)line;
@@ -59,7 +59,8 @@ NSString *SpCnImportStateName(SpCnImportState state) {
     NSString *_statusText;
     double _progress;
     NSString *_targetDir;
-    NSString *_sourceDir;          ///< 最近一次 scanSourceDir: 的源目录（startImport 用它）
+    NSString *_sourceDir;          ///< 最近一次扫描的源（标签用）
+    NSArray<NSURL *> *_sourceURLs; ///< 最近一次 scanInputURLs/scanSourceDir 的输入源（startImport 用它）
     CdnImportEngine *_engine;      ///< 正在跑的那一个（cancel 要够得着它）
     BOOL _cancelRequested;
     BOOL _verifyContent;
@@ -161,6 +162,13 @@ NSString *SpCnImportStateName(SpCnImportState state) {
 
 - (void)scanSourceDir:(NSString *)dir {
     if (dir.length == 0) return;
+    [self scanInputURLs:@[ [NSURL fileURLWithPath:dir isDirectory:YES] ]];
+}
+
+- (void)scanInputURLs:(NSArray<NSURL *> *)urls {
+    if (urls.count == 0) return;
+    NSString *label = urls.count == 1 ? (urls.firstObject.path ?: @"输入源")
+                                      : [NSString stringWithFormat:@"%lu 个输入源", (unsigned long)urls.count];
     @try {
         NSString *target = [CdnImporterAssetDownloadDir() copy];
         BOOL busy = NO;
@@ -168,9 +176,10 @@ NSString *SpCnImportStateName(SpCnImportState state) {
         busy = (_state == SpCnImportStateScanning || _state == SpCnImportStateImporting);
         if (!busy) {
             _state = SpCnImportStateScanning;
-            _statusText = [NSString stringWithFormat:@"扫描中：%@", dir];
+            _statusText = [NSString stringWithFormat:@"扫描中：%@", label];
             _progress = 0.0;
-            _sourceDir = [dir copy];
+            _sourceDir = [label copy];
+            _sourceURLs = [urls copy];
             _targetDir = target;
             _cancelRequested = NO;
         }
@@ -182,11 +191,11 @@ NSString *SpCnImportStateName(SpCnImportState state) {
             return;
         }
 
-        CdnImporterLog(@"[导入器] 开始扫描源目录：%@", dir);
+        CdnImporterLog(@"[导入器] 开始扫描源：%@", label);
         [self notifyNow];
-        NSString *source = [dir copy];
+        NSArray<NSURL *> *inputURLs = [urls copy];
         dispatch_async(_work, ^{
-            [self performScanWithSource:source];
+            [self performScanWithURLs:inputURLs];
         });
     } @catch (NSException *exception) {
         [self applyState:SpCnImportStateFailed
@@ -201,14 +210,15 @@ NSString *SpCnImportStateName(SpCnImportState state) {
         BOOL verify = NO;
         BOOL allowed = NO;
         [_lock lock];
-        if (_state == SpCnImportStateReady && _sourceDir.length > 0) {
+        if (_state == SpCnImportStateReady && (_sourceURLs.count > 0 || _sourceDir.length > 0)) {
             allowed = YES;
             _state = SpCnImportStateImporting;
             _statusText = @"导入中：准备…";
             _progress = 0.0;
             _cancelRequested = NO;
             verify = _verifyContent;
-            urls = @[[NSURL fileURLWithPath:_sourceDir isDirectory:YES]];
+            urls = (_sourceURLs.count > 0) ? [_sourceURLs copy]
+                                           : @[ [NSURL fileURLWithPath:_sourceDir isDirectory:YES] ];
         }
         [_lock unlock];
 
@@ -260,6 +270,7 @@ NSString *SpCnImportStateName(SpCnImportState state) {
             _statusText = @"未开始";
             _progress = 0.0;
             _sourceDir = nil;
+            _sourceURLs = nil;
             _cancelRequested = NO;
             [_logs removeAllObjects];
         }
@@ -278,14 +289,13 @@ NSString *SpCnImportStateName(SpCnImportState state) {
 
 #pragma mark - 扫描（后台队列）
 
-- (void)performScanWithSource:(NSString *)dir {
+- (void)performScanWithURLs:(NSArray<NSURL *> *)urls {
     @try {
         CdnImportPlan *plan = [CdnImportPlan sharedPlan];
         CdnImporterLog(@"[导入器] Local Store %@（%@）", CdnImporterStorageRoot(), CdnImporterStorageRootNote());
         CdnImporterLog(@"[导入器] 目标目录 %@（%@）", CdnImporterAssetDownloadDir(), CdnImporterTargetDirectoryNote());
 
-        NSURL *url = [NSURL fileURLWithPath:dir isDirectory:YES];
-        CdnArchiveIndex *index = [CdnArchiveIndex indexWithInputURLs:@[url]
+        CdnArchiveIndex *index = [CdnArchiveIndex indexWithInputURLs:urls
                                                                 plan:plan
                                                           logHandler:^(NSString *line) {
             [self appendLog:line];

@@ -4,6 +4,29 @@
 #import "SpCnSupervisor.h"
 #import "SpCnPanelViewController.h"
 
+#pragma mark - 系统弹窗检测（上游 e17aede 同步）
+
+/// 任意可见窗口的 rootViewController 链上有 presentedViewController ⇒ YES。
+/// 系统文档选择器 / 分享面板出现时，悬浮层整层让路（hitTest 直返 nil），否则会吃掉触摸或丢回调。
+FOUNDATION_EXPORT BOOL SpCnAnyModalPresented(void) {
+    UIApplication *app = [UIApplication sharedApplication];
+    NSMutableArray<UIWindow *> *windows = [NSMutableArray array];
+    for (UIWindow *w in app.windows) [windows addObject:w];
+    if (@available(iOS 13.0, *)) {
+        for (UIScene *scene in app.connectedScenes) {
+            if (![scene isKindOfClass:[UIWindowScene class]]) continue;
+            for (UIWindow *w in ((UIWindowScene *)scene).windows)
+                if (![windows containsObject:w]) [windows addObject:w];
+        }
+    }
+    for (UIWindow *w in windows) {
+        if (w.hidden) continue;
+        UIViewController *root = w.rootViewController;
+        if (root != nil && root.presentedViewController != nil) return YES;
+    }
+    return NO;
+}
+
 #pragma mark - 空白穿透容器
 
 @interface SpCnPassView : UIView
@@ -11,6 +34,7 @@
 
 @implementation SpCnPassView
 - (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event {
+    if (SpCnAnyModalPresented()) return nil;      // 系统弹窗期间整层让路
     UIView *v = [super hitTest:point withEvent:event];
     return (v == self) ? nil : v;         // 命中自己 = 空白处 ⇒ 穿透给游戏
 }
@@ -45,6 +69,7 @@
 
 @implementation SpCnOverlayWindow
 - (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event {
+    if (SpCnAnyModalPresented()) return nil;      // 系统弹窗期间整层让路
     UIView *hit = [super hitTest:point withEvent:event];
     if (hit == self || [hit isKindOfClass:[SpCnPassView class]]) return nil;   // 空白 ⇒ 交给下层游戏窗口
     return hit;
@@ -87,6 +112,8 @@
     BOOL _dragging;
     CGPoint _dragStartCenter;
     NSInteger _attachCount;
+    NSInteger _modalSuspendDepth;
+    CGFloat _savedOverlayLevel;
 }
 
 + (instancetype)shared {
@@ -97,6 +124,38 @@
 }
 
 - (BOOL)panelVisible { return _panel.view.superview != nil && !_panel.view.hidden; }
+
++ (UIWindow *)overlayWindow { return [self shared]->_window; }
+
+/// 系统选择器/分享面板期间临时降级：窗口压到 Normal-1（不再盖在系统弹窗之上）并关闭交互。
+/// （上游 e17c2c8 的教训：悬浮窗永远在最上层时，系统选择器的回调会静默丢失。）
+- (void)suspendForSystemModal {
+    if (![NSThread isMainThread]) {
+        dispatch_async(dispatch_get_main_queue(), ^{ [self suspendForSystemModal]; });
+        return;
+    }
+    if (!_window) return;
+    _modalSuspendDepth++;
+    if (_modalSuspendDepth > 1) return;
+    _savedOverlayLevel = _window.windowLevel;
+    _window.windowLevel = UIWindowLevelNormal - 1.0;
+    _window.userInteractionEnabled = NO;
+    [SpCnLog line:@"[UI] 悬浮层临时降级（系统弹窗期间）：level=%.0f 交互=关", _window.windowLevel];
+}
+
+- (void)restoreAfterSystemModal {
+    if (![NSThread isMainThread]) {
+        dispatch_async(dispatch_get_main_queue(), ^{ [self restoreAfterSystemModal]; });
+        return;
+    }
+    if (!_window) { _modalSuspendDepth = 0; return; }
+    if (_modalSuspendDepth > 0) _modalSuspendDepth--;
+    if (_modalSuspendDepth > 0) return;
+    CGFloat level = _savedOverlayLevel > 0 ? _savedOverlayLevel : (UIWindowLevelStatusBar + 100.0);
+    _window.windowLevel = level;
+    _window.userInteractionEnabled = YES;
+    [SpCnLog line:@"[UI] 悬浮层已恢复：level=%.0f 交互=开", _window.windowLevel];
+}
 
 #pragma mark 挂载
 

@@ -40,6 +40,10 @@ FOUNDATION_EXPORT NSString *SpCnImportStateName(SpCnImportState state);
 /// 结束进 Ready 或 Failed。正在扫描/导入时调用会被忽略。
 - (void)scanSourceDir:(NSString *)dir;
 
+/// 多输入源扫描（目录会递归；散装 zip / tar 分卷 / 整包 zip 都可以）。
+/// 给「从文档目录导入」这类兜底用：把 Documents / Caches 里找到的归档 URL 一次交给索引。
+- (void)scanInputURLs:(NSArray<NSURL *> *)urls;
+
 /// Ready 才允许；后台串行队列跑 CdnImportEngine；可被 -cancel 打断。返回 NO = 这次没起（看 logLines）。
 - (BOOL)startImport;
 

@@ -13,6 +13,7 @@
 #import "SpCnResourceImporter.h"
 #import "SpCnConfig.h"
 #import "SpCnLog.h"
+#import "SpCnOverlay.h"
 
 @interface SpCnResourceViewController () <UIDocumentPickerDelegate>
 @property (nonatomic, strong) UILabel *stateLabel;
@@ -25,6 +26,8 @@
 @property (nonatomic, strong) UIButton *cancelButton;
 @property (nonatomic, strong) NSURL *sourceScopedURL;   // 持有 security scope 直到面板关闭
 @property (nonatomic, strong) NSTimer *refreshTimer;
+@property (nonatomic, strong) UIDocumentPickerViewController *activePicker;   // iOS 26：不强引用会丢回调
+@property (nonatomic, strong) NSArray<NSURL *> *documentsInputURLs;            // 「从文档目录导入」找到的归档
 @end
 
 @implementation SpCnResourceViewController
@@ -74,8 +77,13 @@
         [self.view addSubview:b];
         if (i == 0) self.cancelButton = b;
     }
+    // 第三行：iOS 26 选择器丢回调时的兜底路径（苹果文档目录 + 缓存目录里的归档）。
+    UIButton *docs = [self buttonAt:CGRectMake(pad, by + 92, w - pad * 2, 38)
+                             title:@"从文档目录导入（Documents + Caches）"
+                            action:NSSelectorFromString(@"importFromDocumentsTapped")];
+    [self.view addSubview:docs];
 
-    CGFloat logY = by + 92;
+    CGFloat logY = by + 138;
     self.logView = [[UITextView alloc] initWithFrame:CGRectMake(pad, logY, w - pad * 2, self.view.bounds.size.height - logY - 12)];
     self.logView.autoresizingMask = UIViewAutoresizingFlexibleHeight | UIViewAutoresizingFlexibleWidth;
     self.logView.editable = NO;
@@ -194,12 +202,47 @@
                                                                                              inMode:UIDocumentPickerModeOpen];
     p.delegate = self;
     p.allowsMultipleSelection = NO;
-    [self presentViewController:p animated:YES completion:nil];
+    self.activePicker = p;                     // ★ iOS 26：pick 被提前释放会让系统侧回调静默丢失
+    [self presentController:p label:@"目录选择器"];
+}
+
+/// 统一 present 系统弹窗：先降级悬浮层（窗口压到 Normal-1 + 关交互），present，0.8 s 后核验是否真的呈上了。
+- (void)presentController:(UIViewController *)controller label:(NSString *)label
+{
+    if (controller.presentingViewController != nil) {
+        [SpCnLog line:@"[资源] %@ 已在呈现中，拒绝重复 present", label];
+        return;
+    }
+    [[SpCnOverlay shared] suspendForSystemModal];
+    [SpCnLog line:@"[资源] 呈现 %@：self=%@ overlayWindow=%@", label,
+            NSStringFromClass(self.class), [SpCnOverlay overlayWindow] ? @"yes" : @"no"];
+    [self presentViewController:controller animated:YES completion:^{
+        [SpCnLog line:@"[资源] %@ present 完成（presenting=%@）", label,
+                controller.presentingViewController ? @"yes" : @"no"];
+    }];
+    __weak typeof(self) weakSelf = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.8 * NSEC_PER_SEC)),
+                   dispatch_get_main_queue(), ^{
+        if (controller.presentingViewController == nil) {
+            [SpCnLog line:@"[资源] %@ 0.8s 后仍未呈现 ⇒ 恢复悬浮层", label];
+            [weakSelf concludeSystemModal];
+        }
+    });
+}
+
+/// 系统弹窗结束（成功 / 取消 / 失败）后的统一收尾：清 activePicker + 恢复悬浮层。
+- (void)concludeSystemModal
+{
+    self.activePicker = nil;
+    [[SpCnOverlay shared] restoreAfterSystemModal];
 }
 
 - (void)documentPicker:(UIDocumentPickerViewController *)controller didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls
 {
     NSURL *url = urls.firstObject;
+    [SpCnLog line:@"[资源] 选择器回调 didPickDocumentsAtURLs：%lu 项（presenting=%@）",
+     (unsigned long)urls.count, controller.presentingViewController ? @"yes" : @"no"];
+    [self concludeSystemModal];
     if (!url) return;
     if ([url startAccessingSecurityScopedResource]) self.sourceScopedURL = url;   // 持有到面板关闭
     self.sourceLabel.text = [@"源：" stringByAppendingString:url.path];
@@ -207,10 +250,65 @@
     [[SpCnResourceImporter shared] scanSourceDir:url.path];
 }
 
+/// 老回调（iOS 11+ 仍可能走它）：转发到新回调。
+- (void)documentPicker:(UIDocumentPickerViewController *)controller didPickDocumentAtURL:(NSURL *)url
+{
+    [SpCnLog line:@"[资源] 选择器回调 didPickDocumentAtURL（老回调）"];
+    [self documentPicker:controller didPickDocumentsAtURLs:url ? @[ url ] : @[]];
+}
+
+- (void)documentPickerWasCancelled:(UIDocumentPickerViewController *)controller
+{
+    [SpCnLog line:@"[资源] 选择器回调 didCancel"];
+    [self concludeSystemModal];
+}
+
+/// 「从文档目录导入」：绕开系统选择器，递归扫 Documents 与 Caches（最多 5000 项）找归档文件。
+- (void)importFromDocumentsTapped
+{
+    NSFileManager *fm = [NSFileManager defaultManager];
+    NSMutableArray<NSURL *> *roots = [NSMutableArray array];
+    [roots addObject:[NSURL fileURLWithPath:[NSHomeDirectory() stringByAppendingPathComponent:@"Documents"] isDirectory:YES]];
+    NSString *caches = NSSearchPathForDirectoriesInDomains(NSCachesDirectory, NSUserDomainMask, YES).firstObject;
+    if (caches.length) [roots addObject:[NSURL fileURLWithPath:caches isDirectory:YES]];
+
+    NSMutableArray<NSURL *> *found = [NSMutableArray array];
+    NSUInteger seen = 0;
+    for (NSURL *root in roots) {
+        if (![fm fileExistsAtPath:root.path]) continue;
+        NSDirectoryEnumerator<NSURL *> *en = [fm enumeratorAtURL:root
+                                      includingPropertiesForKeys:nil
+                                                         options:NSDirectoryEnumerationSkipsHiddenFiles
+                                                    errorHandler:^BOOL(NSURL *u, NSError *e) { return YES; }];
+        for (NSURL *u in en) {
+            if (++seen > 5000) break;
+            NSString *name = u.lastPathComponent.lowercaseString;
+            if (![name isKindOfClass:[NSString class]]) continue;
+            BOOL archive = [name hasSuffix:@".zip"] || [name hasSuffix:@".tar"] || [name hasSuffix:@".tgz"]
+                        || [name containsString:@".tar.gz"] || [name containsString:@".tar.part."];
+            if (archive) [found addObject:u];
+        }
+        if (seen > 5000) break;
+    }
+    [SpCnLog line:@"[资源] 文档目录扫描：%lu 项里找到 %lu 个归档（Documents + Caches）",
+            (unsigned long)seen, (unsigned long)found.count];
+    if (found.count == 0) {
+        self.sourceLabel.text = @"源：文档目录里没有找到归档（把 zip/tar 放进 文件 App → 我的 iPhone → 世界弹射物语 → Documents）";
+        return;
+    }
+    self.documentsInputURLs = [found copy];
+    self.sourceLabel.text = [NSString stringWithFormat:@"源：文档目录（%lu 个归档）", (unsigned long)found.count];
+    [[SpCnResourceImporter shared] scanInputURLs:[found copy]];
+}
+
 - (void)scanTapped
 {
     NSString *dir = nil;
     NSString *t = self.sourceLabel.text ?: @"";
+    if ([t containsString:@"文档目录"] && self.documentsInputURLs.count > 0) {
+        [[SpCnResourceImporter shared] scanInputURLs:self.documentsInputURLs];
+        return;
+    }
     NSRange r = [t rangeOfString:@"："];
     if (r.location != NSNotFound) dir = [t substringFromIndex:r.location + r.length];
     if (!dir.length || [dir hasPrefix:@"未找到"]) dir = self.sourceScopedURL.path ?: [self defaultSourceDir];

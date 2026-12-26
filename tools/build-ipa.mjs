@@ -50,6 +50,7 @@ const WITH_RUNTIME = args['no-runtime'] !== true
 const WITH_DYLIB = args['no-dylib'] !== true      // 越狱线：deb 装 dylib ⇒ 这里只做端点补丁（--no-dylib）
 const BUNDLE_ID = opt('bundle-id', '')            // 例如 com.testdj.wf ⇒ 与原版共存（第二份安装）
 const DISPLAY_NAME = opt('display-name', '')
+const FILE_SHARING = args['no-file-sharing'] !== true   // 写 UIFileSharingEnabled / LSSupportsOpeningDocumentsInPlace（面板「文档目录导入」配套）
 
 if (!IPA) die('需要 --ipa=<官方/解密 IPA 路径>')
 if (!existsSync(IPA)) die('找不到输入 IPA：' + IPA)
@@ -84,13 +85,14 @@ run('① 主二进制补丁（端点 + 站点 + guard）', [
 ])
 
 let cur = s1
-if (BUNDLE_ID || DISPLAY_NAME) {
+if (BUNDLE_ID || DISPLAY_NAME || FILE_SHARING) {
   const s1b = path.join(WORK, '1b-plist.ipa')
-  run(`①.5 改 Info.plist（${BUNDLE_ID || DISPLAY_NAME}）`, [
+  run(`①.5 改 Info.plist（${[BUNDLE_ID, DISPLAY_NAME, FILE_SHARING ? '文档共享键' : ''].filter(Boolean).join(' / ')}）`, [
     path.join(ROOT, 'tools', 'patch-info-plist.mjs'),
     `--ipa=${s1}`, `--out=${s1b}`,
     ...(BUNDLE_ID ? [`--bundle-id=${BUNDLE_ID}`] : []),
     ...(DISPLAY_NAME ? [`--display-name=${DISPLAY_NAME}`] : []),
+    ...(FILE_SHARING ? ['--file-sharing'] : []),
   ])
   cur = s1b
 }
@@ -139,6 +141,12 @@ if (WITH_RUNTIME && !nodeEntry) bad.push('SpCnRuntime/node 不在')
 if (nodeEntry && ((nodeEntry.externalAttr >>> 16) & 0xffff) !== 0o100755) bad.push('node 没有 0755')
 if (dylibEntry && ((dylibEntry.externalAttr >>> 16) & 0xffff) !== 0o100755) bad.push('dylib 没有 0755')
 if (exe && ((exe.externalAttr >>> 16) & 0xffff) !== 0o100755) bad.push('主二进制丢了可执行位（装不上！）')
+if (FILE_SHARING) {
+  const pe = entries.find(e => e.name === `${app}/Info.plist`)
+  const xml = pe ? readEntryData(pe).toString('utf8') : ''
+  if (!/<key>UIFileSharingEnabled<\/key>\s*<true\s*\/>/.test(xml)) bad.push('Info.plist 缺 UIFileSharingEnabled')
+  if (!/<key>LSSupportsOpeningDocumentsInPlace<\/key>\s*<true\s*\/>/.test(xml)) bad.push('Info.plist 缺 LSSupportsOpeningDocumentsInPlace')
+}
 if (BUNDLE_ID) {
   const pe = entries.find(e => e.name === `${app}/Info.plist`)
   const xml = pe ? readEntryData(pe).toString('utf8') : ''

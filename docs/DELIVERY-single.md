@@ -44,6 +44,12 @@
 
 > 引擎按 **basename** 匹配导入计划（`ios/src/importer/CdnImportPlan.generated.m`，646 条），
 > 所以目录层级多深都不影响；1.4.55/56/57 的 12 个归档已在计划里，且**顺序在 1.4.54 之后**（后写覆盖先写）。
+>
+> **iOS 26 选择器适配（同步自 wf-cdn-importer-iOS 上游 1319043 / e17c2c8 / e17aede）**：
+> 系统选择器调用时悬浮层先降级（窗口压到 `UIWindowLevelNormal-1`、关闭交互），系统弹窗期间整层让路（`hitTest` 直返 nil），
+> picker 回调补了老 `didPickDocumentAtURL:`、取消回调、`activePicker` 强引用与 0.8 s 呈现核验日志。
+> 另外新增**「从文档目录导入（Documents + Caches）」**兜底按钮：IPA 的 Info.plist 已写 `UIFileSharingEnabled` /
+> `LSSupportsOpeningDocumentsInPlace`，可在「文件」App 把归档丢进 世界弹射物语 → Documents，点该按钮直接扫。
 
 ## 四、导入前自查（不需要真机）
 

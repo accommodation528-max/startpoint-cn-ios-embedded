@@ -2,6 +2,7 @@
 #import "SpCnLog.h"
 #import "SpCnConfig.h"
 #import "SpCnSupervisor.h"
+#import "SpCnOverlay.h"
 
 @interface SpCnLogViewController ()
 @property (nonatomic, strong) UITextView *textView;
@@ -151,7 +152,22 @@
         initWithActivityItems:@[ [NSURL fileURLWithPath:path], text ] applicationActivities:nil];
     av.popoverPresentationController.sourceView = self.view;
     av.popoverPresentationController.sourceRect = self.view.bounds;
+    // 系统分享面板期间悬浮层降级（上游 e17c2c8）：窗口压到 Normal-1 + 关交互，completion 里恢复
+    [[SpCnOverlay shared] suspendForSystemModal];
+    av.completionWithItemsHandler = ^(UIActivityType type, BOOL completed, NSArray *items, NSError *err) {
+        [SpCnLog line:@"[UI] 分享面板结束：type=%@ completed=%d error=%@",
+                type ?: @"(nil)", completed, err ? err.localizedDescription : @"(nil)"];
+        [[SpCnOverlay shared] restoreAfterSystemModal];
+    };
+    [SpCnLog line:@"[UI] 呈现分享面板（presenting=%@）", [SpCnOverlay overlayWindow] ? @"有覆盖窗" : @"无覆盖窗"];
     [self presentViewController:av animated:YES completion:nil];
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.8 * NSEC_PER_SEC)),
+                   dispatch_get_main_queue(), ^{
+        if (av.presentingViewController == nil) {
+            [SpCnLog line:@"[UI] 分享面板 0.8s 后仍未呈现 ⇒ 恢复悬浮层"];
+            [[SpCnOverlay shared] restoreAfterSystemModal];
+        }
+    });
 }
 
 - (void)doneTapped { [self dismissViewControllerAnimated:YES completion:nil]; }

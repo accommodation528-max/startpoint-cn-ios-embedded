@@ -30,9 +30,10 @@ const OUT = path.resolve(opt('out', IPA.replace(/\.ipa$/i, '') + '.plist.ipa'))
 const BUNDLE_ID = opt('bundle-id', '')
 const DISPLAY_NAME = opt('display-name', '')
 const APP_ARG = opt('app', '')
+const FILE_SHARING = args['file-sharing'] === true || args['file-sharing'] === '1'
 
 if (!IPA) die('需要 --ipa=<输入 IPA>')
-if (!BUNDLE_ID && !DISPLAY_NAME) die('至少要给一个 --bundle-id 或 --display-name')
+if (!BUNDLE_ID && !DISPLAY_NAME && !FILE_SHARING) die('至少要给一个 --bundle-id / --display-name / --file-sharing')
 
 const buf = readFileSync(IPA)
 const entries = readZipEntries(buf)
@@ -75,6 +76,18 @@ if (DISPLAY_NAME) {
   const r = setValue(after, 'CFBundleDisplayName', DISPLAY_NAME)
   if (r) { after = r; changes.push(`CFBundleDisplayName: ${old} → ${DISPLAY_NAME}`) }
   else say(`  ⚠️ 没有 CFBundleDisplayName 键 ⇒ 跳过改名（主屏名字由 CFBundleName=${current(after, 'CFBundleName')} 决定）`)
+}
+if (FILE_SHARING) {
+  // 让「文件」App 能看见本 App 的 Documents（面板「从文档目录导入」的配套键）
+  const ensureBool = (xml, key) => {
+    if (new RegExp(`<key>${key}</key>`).test(xml)) return xml
+    const idx = xml.lastIndexOf('</dict>')
+    if (idx < 0) return xml
+    return xml.slice(0, idx) + `\t<key>${key}</key>\n\t<true/>\n` + xml.slice(idx)
+  }
+  after = ensureBool(after, 'UIFileSharingEnabled')
+  after = ensureBool(after, 'LSSupportsOpeningDocumentsInPlace')
+  changes.push('UIFileSharingEnabled=true / LSSupportsOpeningDocumentsInPlace=true')
 }
 if (after === before) die('没有发生任何改动')
 for (const c of changes) say('  · ' + c)
